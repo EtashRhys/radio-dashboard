@@ -61,6 +61,10 @@
     border-color: #58a6ff;
     box-shadow: 0 0 24px rgba(88, 166, 255, 0.25);
   }
+  .station.autostart {
+    border-color: #f0883e;
+    box-shadow: 0 0 24px rgba(240, 136, 62, 0.35);
+  }
   .station .freq {
     font-size: 2rem;
     font-weight: 800;
@@ -183,6 +187,7 @@
   window.radioViz = { playing: false, analyser: null, mode: 'idle', current: null };;
   var clickToken = 0;
   var fellBackToken = -1;
+  var autoStartName = null;
 
   function setViz(mode, playing) {
     vizMode = mode;
@@ -195,7 +200,7 @@
     audio.removeAttribute('src');
     try { audio.load(); } catch (e) {}
     var btns = document.querySelectorAll('.station');
-    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('playing');
+    for (var i = 0; i < btns.length; i++) { btns[i].classList.remove('playing'); btns[i].classList.remove('autostart'); }
     current = null;
     window.radioViz.current = null;
     setViz('idle', false);
@@ -213,8 +218,15 @@
     var p = audio.play();
     if (p && p.then) {
       p.then(function () { setViz('plain', true); onStarted(btn); }).catch(function () {
-        status.textContent = 'Could not start ' + btn.getAttribute('data-name');
-        stopAll();
+        if (autoStartName === btn.getAttribute('data-name')) {
+          status.textContent = 'Tap ' + btn.getAttribute('data-name') + ' to play';
+          btn.classList.add('autostart');
+          autoStartName = null;
+          stopAll();
+        } else {
+          status.textContent = 'Could not start ' + btn.getAttribute('data-name');
+          stopAll();
+        }
       });
     } else { setViz('plain', true); onStarted(btn); }
   }
@@ -307,6 +319,26 @@
       } } });
     } catch (err) {}
   };
+
+  // Voice-link support: ?station=edge (also q107, cklw, 102.1, 107.1, 800)
+  // opens the page already playing that station.
+  (function () {
+    var q = '';
+    try { q = new URLSearchParams(window.location.search).get('station') || ''; } catch (e) { return; }
+    q = q.toLowerCase().replace(/[^a-z0-9.]/g, '');
+    if (!q) return;
+    var btn = null;
+    for (var i = 0; i < btns.length; i++) {
+      var name = (btns[i].getAttribute('data-name') || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
+      if (name.indexOf(q) !== -1 || q.indexOf(name) !== -1) { btn = btns[i]; break; }
+    }
+    if (!btn) return;
+    // Auto-start uses the plain stream (no AudioContext): a fresh page load
+    // has no user gesture, so the analyser graph would stay silent even if play() resolves.
+    stationState[btn.getAttribute('data-name')] = 'plain';
+    autoStartName = btn.getAttribute('data-name');
+    btn.click();
+  })();
 })();
 </script>
 
