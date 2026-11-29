@@ -219,10 +219,10 @@
     if (p && p.then) {
       p.then(function () { setViz('plain', true); onStarted(btn); }).catch(function () {
         if (autoStartName === btn.getAttribute('data-name')) {
+          stopAll();
           status.textContent = 'Tap ' + btn.getAttribute('data-name') + ' to play';
           btn.classList.add('autostart');
           autoStartName = null;
-          stopAll();
         } else {
           status.textContent = 'Could not start ' + btn.getAttribute('data-name');
           stopAll();
